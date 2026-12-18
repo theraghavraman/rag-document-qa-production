@@ -60,10 +60,13 @@ def _retrieve(question: str, items: list[tuple[DocumentRecord, DocumentVersion]]
     sources = []
     context = []
     budget = settings.max_context_chars
+    separator = '\n\n'
     for match in chosen:
         source_id = f'S{len(sources) + 1}'
         header = f'[{source_id}] Document: {match["filename"]}; page: {match["page"] or "N/A"}\n'
-        remaining = budget - len(header)
+        # Every excerpt after the first is joined with a separator, which also counts against the limit.
+        joiner = len(separator) if context else 0
+        remaining = budget - joiner - len(header)
         if remaining < 64:
             break
         passage = match['text'][:min(2400, remaining)]
@@ -77,8 +80,8 @@ def _retrieve(question: str, items: list[tuple[DocumentRecord, DocumentVersion]]
             snippet=passage[:450],
         ))
         context.append(header + passage)
-        budget -= len(header) + len(passage)
-    return sources, '\n\n'.join(context)
+        budget -= joiner + len(header) + len(passage)
+    return sources, separator.join(context)
 
 
 async def answer_question(question: str, items: list[tuple[DocumentRecord, DocumentVersion]],
